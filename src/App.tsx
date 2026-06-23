@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { AnimationStage } from './components/AnimationStage';
+import { ApiSettings, type ApiConfiguration } from './components/ApiSettings';
 import { CodePanel } from './components/CodePanel';
 import { Inspector } from './components/Inspector';
 import { Timeline } from './components/Timeline';
 import { examples, type AlgorithmExample } from './domain/examples';
-import { fallbackScene } from './domain/scene';
+import { fallbackScene, type SceneSpec } from './domain/scene';
 import type { TraceEvent } from './domain/trace';
 import { initialPlayback, playbackReducer } from './playback/playback';
 import { PythonRunner, RunnerError } from './runtime/PythonRunner';
+import { requestScene } from './ai/sceneClient';
 
 type RunnerLike = Pick<PythonRunner, 'run' | 'dispose'>;
 type Props = { runner?: RunnerLike };
@@ -21,7 +23,8 @@ export default function App({ runner: suppliedRunner }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [playback, dispatch] = useReducer(playbackReducer, initialPlayback);
   const ownedRunner = useRef<PythonRunner | null>(null);
-  const scene = useMemo(() => fallbackScene('items'), []);
+  const [scene, setScene] = useState<SceneSpec>(() => fallbackScene('items'));
+  const [sceneNotice, setSceneNotice] = useState<string | null>(null);
 
   const current = events[playback.index] ?? null;
   const previous = playback.index > 0 ? events[playback.index - 1] : null;
@@ -72,15 +75,39 @@ export default function App({ runner: suppliedRunner }: Props) {
     }
   }
 
+  async function generateScene(configuration: ApiConfiguration) {
+    setSceneNotice('正在请求 AI 布局…');
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 20_000);
+    try {
+      const generated = await requestScene({
+        ...configuration,
+        source,
+        traceSummary: events.slice(0, 200).map(({ kind, line, frameId, snapshot, payload }) => ({ kind, line, frameId, snapshot, payload })),
+        signal: controller.signal
+      });
+      setScene(generated);
+      setSceneNotice('AI 布局已安全应用');
+    } catch (caught) {
+      setScene(fallbackScene('items'));
+      setSceneNotice(caught instanceof Error ? `${caught.message}；已使用默认布局` : 'AI 布局失败；已使用默认布局');
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+
   const selected = examples.find((item) => item.id === selectedId)!;
 
   return (
     <main className="app-shell">
       <header className="topbar">
         <div className="brand-mark">Py<span>→</span>Motion</div>
-        <div className={`status-pill ${status}`}><i />{
-          status === 'running' ? '正在追踪' : status === 'complete' ? '运行完成' : status === 'error' ? '已停止' : '等待运行'
-        }</div>
+        <div className="topbar-actions">
+          <ApiSettings disabled={status === 'running' || events.length === 0} onGenerate={generateScene} />
+          <div className={`status-pill ${status}`}><i />{
+            status === 'running' ? '正在追踪' : status === 'complete' ? '运行完成' : status === 'error' ? '已停止' : '等待运行'
+          }</div>
+        </div>
       </header>
 
       <section className="hero">
@@ -109,6 +136,7 @@ export default function App({ runner: suppliedRunner }: Props) {
 
       <footer className="safety-note">
         <span>◈</span><p><strong>事实来自执行器。</strong> 动画只解释真实 Trace，不让 AI 改写运行结果。</p>
+        {sceneNotice && <p className="scene-notice" role="status">{sceneNotice}</p>}
       </footer>
     </main>
   );

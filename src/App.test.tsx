@@ -9,6 +9,7 @@ describe('App', () => {
     render(<App />);
     expect(screen.getByRole('heading', { name: 'Python 动画实验室' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '运行代码' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'AI 布局设置' })).toBeInTheDocument();
   });
 
   it('runs source and displays the synchronized final state', async () => {
