@@ -34,6 +34,19 @@ afterEach(() => {
 });
 
 describe('PythonRunner', () => {
+  it('waits for Worker readiness before posting the first run', async () => {
+    const runner = new PythonRunner(() => new FakeWorker() as unknown as Worker, 1500);
+    const worker = FakeWorker.instances[0];
+
+    const pending = runner.run('items = [2, 1]');
+    expect(worker.postMessage).not.toHaveBeenCalled();
+    worker.emit({ type: 'ready' });
+    const request = worker.postMessage.mock.calls[0][0];
+    worker.emit({ type: 'complete', runId: request.runId });
+
+    await expect(pending).resolves.toEqual([]);
+  });
+
   it('collects events until the run completes', async () => {
     const runner = new PythonRunner(() => new FakeWorker() as unknown as Worker, 1500);
     const worker = FakeWorker.instances[0];

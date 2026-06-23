@@ -16,10 +16,11 @@ export class RunnerError extends Error {
 
 type PendingRun = {
   runId: string;
+  source: string;
   events: TraceEvent[];
   resolve: (events: TraceEvent[]) => void;
   reject: (error: RunnerError) => void;
-  timer: ReturnType<typeof setTimeout>;
+  timer: ReturnType<typeof setTimeout> | null;
 };
 
 export class PythonRunner {
@@ -40,21 +41,10 @@ export class PythonRunner {
     if (this.pending) {
       return Promise.reject(new RunnerError('busy', '已有代码正在运行'));
     }
-    if (!this.ready) {
-      return Promise.reject(new RunnerError('worker', 'Python 环境仍在加载，请稍后重试'));
-    }
-
     const runId = `run-${++this.runSequence}`;
     return new Promise<TraceEvent[]>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        if (!this.pending || this.pending.runId !== runId) return;
-        this.pending = null;
-        reject(new RunnerError('timeout', `运行超过 ${this.timeoutMs}ms，已终止`));
-        this.restart();
-      }, this.timeoutMs);
-
-      this.pending = { runId, events: [], resolve, reject, timer };
-      this.worker.postMessage({ type: 'run', runId, source });
+      this.pending = { runId, source, events: [], resolve, reject, timer: null };
+      if (this.ready) this.startPending();
     });
   }
 
@@ -66,7 +56,7 @@ export class PythonRunner {
 
   dispose(): void {
     if (this.pending) {
-      clearTimeout(this.pending.timer);
+      if (this.pending.timer) clearTimeout(this.pending.timer);
       this.pending.reject(new RunnerError('worker', '运行器已关闭'));
       this.pending = null;
     }
@@ -86,6 +76,7 @@ export class PythonRunner {
     if (!isWorkerResponse(value)) return;
     if (value.type === 'ready') {
       this.ready = true;
+      this.startPending();
       return;
     }
     if (!this.pending || !('runId' in value) || value.runId !== this.pending.runId) return;
@@ -99,7 +90,7 @@ export class PythonRunner {
     }
     const completed = this.pending;
     this.pending = null;
-    clearTimeout(completed.timer);
+    if (completed.timer) clearTimeout(completed.timer);
     completed.resolve(completed.events);
   }
 
@@ -107,7 +98,20 @@ export class PythonRunner {
     if (!this.pending) return;
     const failed = this.pending;
     this.pending = null;
-    clearTimeout(failed.timer);
+    if (failed.timer) clearTimeout(failed.timer);
     failed.reject(error);
+  }
+
+  private startPending(): void {
+    if (!this.ready || !this.pending || this.pending.timer) return;
+    const { runId, source } = this.pending;
+    this.pending.timer = setTimeout(() => {
+      if (!this.pending || this.pending.runId !== runId) return;
+      const timedOut = this.pending;
+      this.pending = null;
+      timedOut.reject(new RunnerError('timeout', `运行超过 ${this.timeoutMs}ms，已终止`));
+      this.restart();
+    }, this.timeoutMs);
+    this.worker.postMessage({ type: 'run', runId, source });
   }
 }
