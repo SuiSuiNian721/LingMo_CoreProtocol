@@ -74,4 +74,17 @@ describe('PythonRunner', () => {
     expect(worker.terminate).toHaveBeenCalledOnce();
     expect(FakeWorker.instances).toHaveLength(2);
   });
+
+  it('preserves the browser Worker error detail', async () => {
+    const runner = new PythonRunner(() => new FakeWorker() as unknown as Worker, 1500);
+    const worker = FakeWorker.instances[0];
+    const pending = runner.run('items = [1]');
+
+    worker.onerror?.({ message: 'Failed to fetch dynamically imported module' } as ErrorEvent);
+
+    await expect(pending).rejects.toMatchObject({
+      code: 'worker',
+      message: 'Python Worker 发生错误：Failed to fetch dynamically imported module'
+    });
+  });
 });

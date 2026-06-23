@@ -11,16 +11,8 @@ type PythonProxy = {
 type Pyodide = {
   runPython(source: string): unknown;
   globals: { get(name: string): PythonProxy & ((...args: unknown[]) => unknown) };
-  ffi: { create_proxy(callback: (value: PythonProxy) => void): PythonProxy };
 };
-
-declare global {
-  interface WorkerGlobalScope {
-    loadPyodide(options: { indexURL: string }): Promise<Pyodide>;
-  }
-}
-
-const scope = self as unknown as WorkerGlobalScope;
+type PyodideModule = { loadPyodide(options: { indexURL: string }): Promise<Pyodide> };
 const indexURL = 'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/';
 let pyodide: Pyodide;
 
@@ -42,8 +34,9 @@ function classify(error: unknown, runId: string): WorkerFailure {
 }
 
 async function initialize(): Promise<void> {
-  importScripts(`${indexURL}pyodide.js`);
-  pyodide = await scope.loadPyodide({ indexURL });
+  const moduleUrl = `${indexURL}pyodide.mjs`;
+  const { loadPyodide } = await import(/* @vite-ignore */ moduleUrl) as PyodideModule;
+  pyodide = await loadPyodide({ indexURL });
   pyodide.runPython(runnerSource);
   send({ type: 'ready' });
 }
@@ -52,13 +45,13 @@ self.onmessage = (message: MessageEvent<RunRequest>) => {
   if (message.data?.type !== 'run') return;
   const { runId, source } = message.data;
   const events: unknown[] = [];
-  const callback = pyodide.ffi.create_proxy((proxy) => {
+  const callback = (proxy: PythonProxy) => {
     events.push(proxy.toJs({ dict_converter: Object.fromEntries }) as unknown);
     proxy.destroy();
     if (events.length >= 50) {
       send({ type: 'events', runId, events: events.splice(0) as never[] });
     }
-  });
+  };
   const runSource = pyodide.globals.get('run_source');
 
   try {
@@ -68,7 +61,6 @@ self.onmessage = (message: MessageEvent<RunRequest>) => {
   } catch (error) {
     send(classify(error, runId));
   } finally {
-    callback.destroy();
     runSource.destroy();
   }
 };

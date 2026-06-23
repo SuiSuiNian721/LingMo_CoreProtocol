@@ -66,8 +66,9 @@ export class PythonRunner {
   private createWorker(): void {
     this.worker = this.workerFactory();
     this.worker.onmessage = (message: MessageEvent<unknown>) => this.handleMessage(message.data);
-    this.worker.onerror = () => {
-      this.finishWithError(new RunnerError('worker', 'Python Worker 发生错误'));
+    this.worker.onerror = (event) => {
+      const detail = event.message ? `：${event.message.slice(0, 240)}` : '';
+      this.finishWithError(new RunnerError('worker', `Python Worker 发生错误${detail}`));
       this.restart();
     };
   }

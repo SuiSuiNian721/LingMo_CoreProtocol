@@ -31,7 +31,9 @@ export function CodePanel({ source, activeLine, examples, selectedId, running, o
           value={source}
           onChange={(event) => onSourceChange(event.target.value)}
         />
-        {activeLine && <div className="active-line-badge">正在执行第 {activeLine} 行</div>}
+        {activeLine !== null && activeLine > 0
+          ? <div className="active-line-badge">正在执行第 {activeLine} 行</div>
+          : null}
       </div>
       <div className="code-footer">
         <span>受限 Python · 无文件 / 网络 / 导入</span>
