@@ -1,12 +1,115 @@
-export default function App() {
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { AnimationStage } from './components/AnimationStage';
+import { CodePanel } from './components/CodePanel';
+import { Inspector } from './components/Inspector';
+import { Timeline } from './components/Timeline';
+import { examples, type AlgorithmExample } from './domain/examples';
+import { fallbackScene } from './domain/scene';
+import type { TraceEvent } from './domain/trace';
+import { initialPlayback, playbackReducer } from './playback/playback';
+import { PythonRunner, RunnerError } from './runtime/PythonRunner';
+
+type RunnerLike = Pick<PythonRunner, 'run' | 'dispose'>;
+type Props = { runner?: RunnerLike };
+type RunStatus = 'idle' | 'running' | 'complete' | 'error';
+
+export default function App({ runner: suppliedRunner }: Props) {
+  const [selectedId, setSelectedId] = useState<AlgorithmExample['id']>('bubble');
+  const [source, setSource] = useState(examples[0].source);
+  const [events, setEvents] = useState<TraceEvent[]>([]);
+  const [status, setStatus] = useState<RunStatus>('idle');
+  const [error, setError] = useState<string | null>(null);
+  const [playback, dispatch] = useReducer(playbackReducer, initialPlayback);
+  const ownedRunner = useRef<PythonRunner | null>(null);
+  const scene = useMemo(() => fallbackScene('items'), []);
+
+  const current = events[playback.index] ?? null;
+  const previous = playback.index > 0 ? events[playback.index - 1] : null;
+  const output = events
+    .slice(0, playback.index + 1)
+    .filter((event) => event.kind === 'stdout')
+    .map((event) => String(event.payload.text ?? ''))
+    .join('');
+
+  useEffect(() => () => ownedRunner.current?.dispose(), []);
+
+  useEffect(() => {
+    if (!playback.playing) return;
+    const timer = window.setTimeout(
+      () => dispatch({ type: 'next' }),
+      650 / playback.speed
+    );
+    return () => window.clearTimeout(timer);
+  }, [playback.index, playback.playing, playback.speed]);
+
+  function chooseExample(id: AlgorithmExample['id']) {
+    const example = examples.find((item) => item.id === id)!;
+    setSelectedId(id);
+    setSource(example.source);
+    setEvents([]);
+    setStatus('idle');
+    setError(null);
+    dispatch({ type: 'load', length: 0 });
+  }
+
+  async function runCode() {
+    setStatus('running');
+    setError(null);
+    setEvents([]);
+    dispatch({ type: 'load', length: 0 });
+    try {
+      const activeRunner = suppliedRunner ?? (ownedRunner.current ??= new PythonRunner());
+      const trace = await activeRunner.run(source);
+      setEvents(trace);
+      dispatch({ type: 'load', length: trace.length });
+      setStatus('complete');
+    } catch (caught) {
+      const message = caught instanceof RunnerError || caught instanceof Error
+        ? caught.message
+        : '运行失败，请检查代码后重试';
+      setError(message);
+      setStatus('error');
+    }
+  }
+
+  const selected = examples.find((item) => item.id === selectedId)!;
+
   return (
     <main className="app-shell">
-      <header className="hero">
+      <header className="topbar">
+        <div className="brand-mark">Py<span>→</span>Motion</div>
+        <div className={`status-pill ${status}`}><i />{
+          status === 'running' ? '正在追踪' : status === 'complete' ? '运行完成' : status === 'error' ? '已停止' : '等待运行'
+        }</div>
+      </header>
+
+      <section className="hero">
         <p className="eyebrow">TRACE → EXPLAIN → ANIMATE</p>
         <h1>Python 动画实验室</h1>
-        <p>让每一次比较、交换与递归，都在代码旁边动起来。</p>
-      </header>
-      <button className="run-button" type="button">运行代码</button>
+        <p>{selected.subtitle}</p>
+      </section>
+
+      <section className="workspace">
+        <CodePanel
+          source={source}
+          activeLine={current?.line ?? null}
+          examples={examples}
+          selectedId={selectedId}
+          running={status === 'running'}
+          onSourceChange={setSource}
+          onExampleChange={chooseExample}
+          onRun={runCode}
+        />
+        <div className="visual-column">
+          <AnimationStage scene={scene} previous={previous} current={current} />
+          <Timeline state={playback} onAction={dispatch} />
+        </div>
+        <Inspector current={current} output={output} error={error} />
+      </section>
+
+      <footer className="safety-note">
+        <span>◈</span><p><strong>事实来自执行器。</strong> 动画只解释真实 Trace，不让 AI 改写运行结果。</p>
+      </footer>
     </main>
   );
 }

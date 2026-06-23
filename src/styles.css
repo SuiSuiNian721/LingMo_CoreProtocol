@@ -1,40 +1,81 @@
 :root {
-  color: #eef2ff;
-  background: #090b14;
+  color: #eef1ff;
+  background: #080a12;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
-
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; min-height: 100vh; }
 button, textarea, input, select { font: inherit; }
-button:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-visible {
-  outline: 3px solid #a78bfa;
-  outline-offset: 3px;
-}
+button:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #a78bfa; outline-offset: 3px; }
+button:disabled { cursor: wait; opacity: .6; }
 
 .app-shell {
   min-height: 100vh;
-  padding: clamp(24px, 6vw, 72px);
-  background:
-    radial-gradient(circle at 12% 8%, rgba(75, 92, 255, .2), transparent 34%),
-    radial-gradient(circle at 88% 18%, rgba(167, 139, 250, .13), transparent 28%),
-    #090b14;
+  padding: 22px clamp(18px, 3vw, 46px) 34px;
+  background: radial-gradient(circle at 10% 0%, rgba(67, 84, 230, .2), transparent 29%), radial-gradient(circle at 87% 10%, rgba(139, 92, 246, .12), transparent 28%), #080a12;
 }
+.topbar { display: flex; justify-content: space-between; align-items: center; max-width: 1680px; margin: auto; }
+.brand-mark { font-size: 18px; font-weight: 850; letter-spacing: -.04em; }
+.brand-mark span { color: #8fa1ff; margin: 0 3px; }
+.status-pill, .step-chip, .frame-chip { display: inline-flex; align-items: center; gap: 8px; border: 1px solid #252a40; border-radius: 999px; padding: 7px 11px; color: #9da5c2; background: rgba(16, 19, 32, .8); font-size: 12px; }
+.status-pill i { width: 7px; height: 7px; border-radius: 50%; background: #586079; }
+.status-pill.running i { background: #fbbf24; box-shadow: 0 0 14px #fbbf24; }
+.status-pill.complete i { background: #34d399; box-shadow: 0 0 14px #34d399; }
+.status-pill.error i { background: #fb7185; }
 
-.hero { max-width: 760px; }
-.hero h1 { margin: 8px 0 12px; font-size: clamp(42px, 7vw, 78px); letter-spacing: -.055em; }
-.hero p:last-child { color: #a7aec8; font-size: clamp(17px, 2vw, 21px); }
-.eyebrow { color: #8fa1ff; font-size: 12px; font-weight: 800; letter-spacing: .2em; }
-.run-button {
-  min-height: 46px;
-  margin-top: 28px;
-  padding: 0 22px;
-  border: 0;
-  border-radius: 14px;
-  color: #fff;
-  background: linear-gradient(135deg, #5065ff, #8b5cf6);
-  box-shadow: 0 14px 36px rgba(80, 101, 255, .3);
-  cursor: pointer;
-}
+.hero { max-width: 1680px; margin: 46px auto 28px; }
+.hero h1 { margin: 6px 0 8px; font-size: clamp(36px, 4vw, 62px); letter-spacing: -.055em; line-height: 1; }
+.hero > p:last-child { margin: 0; color: #969eb9; font-size: 17px; }
+.eyebrow, .panel-kicker { color: #8497ff; font-size: 10px; font-weight: 850; letter-spacing: .19em; }
+
+.workspace { display: grid; grid-template-columns: minmax(360px, 1.12fr) minmax(360px, 1.18fr) minmax(250px, .72fr); gap: 14px; max-width: 1680px; margin: auto; align-items: stretch; }
+.panel { border: 1px solid #20253a; border-radius: 20px; background: linear-gradient(145deg, rgba(18, 21, 35, .96), rgba(11, 13, 23, .96)); box-shadow: 0 22px 65px rgba(0, 0, 0, .2); overflow: hidden; }
+.panel-heading { min-height: 72px; padding: 17px 19px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #20253a; }
+.panel-heading h2 { margin: 4px 0 0; font-size: 16px; }
+.panel-heading select, .timeline select { color: #d9def3; border: 1px solid #303650; background: #111522; border-radius: 10px; padding: 8px 10px; }
+
+.code-panel { display: flex; flex-direction: column; min-height: 570px; }
+.code-editor-wrap { position: relative; flex: 1; display: grid; grid-template-columns: 45px 1fr; background: #0b0e18; overflow: hidden; }
+.line-rail { padding: 18px 0; color: #4f5773; background: #090c15; border-right: 1px solid #191d2d; text-align: center; font: 13px/1.72 "Cascadia Code", Consolas, monospace; }
+.line-rail span { display: block; height: 22.36px; }
+.line-rail span.active { color: #fff; background: linear-gradient(90deg, transparent, rgba(91, 112, 255, .25)); border-right: 2px solid #8497ff; }
+.code-editor-wrap textarea { width: 100%; min-height: 430px; resize: none; border: 0; outline: 0; padding: 18px 20px; color: #dce3ff; caret-color: #a78bfa; background: transparent; font: 13px/1.72 "Cascadia Code", Consolas, monospace; tab-size: 4; white-space: pre; overflow: auto; }
+.active-line-badge { position: absolute; right: 14px; top: 12px; padding: 5px 8px; border-radius: 7px; color: #bac4ff; background: #202747; font-size: 10px; pointer-events: none; }
+.code-footer { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 13px 15px; border-top: 1px solid #20253a; color: #69718c; font-size: 11px; }
+.run-button { min-height: 44px; padding: 0 19px; border: 0; border-radius: 12px; color: #fff; font-weight: 750; background: linear-gradient(135deg, #5168ff, #8b5cf6); box-shadow: 0 10px 28px rgba(80, 101, 255, .27); cursor: pointer; }
+
+.visual-column { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.animation-panel { flex: 1; min-height: 490px; }
+.array-stage { height: 405px; display: flex; align-items: flex-end; justify-content: center; gap: clamp(8px, 2vw, 18px); padding: 48px 25px 31px; }
+.array-item { min-width: 34px; max-width: 62px; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 7px; transition: transform .28s ease; }
+.array-item[data-active="true"] { transform: translateY(-12px); }
+.array-value { color: #cad1ec; font: 700 13px "Cascadia Code", monospace; }
+.array-bar { width: 100%; min-height: 28px; border-radius: 9px 9px 4px 4px; background: linear-gradient(180deg, var(--scene-accent), #4658cb); box-shadow: inset 0 1px rgba(255,255,255,.24), 0 10px 25px rgba(80, 101, 255, .18); transition: height .28s ease, filter .28s ease; }
+.array-item[data-active="true"] .array-bar { filter: brightness(1.42) saturate(1.2); box-shadow: 0 0 0 2px #d4cbff, 0 0 32px rgba(167,139,250,.55); }
+.array-index { color: #4f5773; font: 11px "Cascadia Code", monospace; }
+.empty-stage { height: 400px; display: grid; place-content: center; text-align: center; color: #69718c; }
+.empty-stage span { color: #6878d8; font-size: 48px; }
+
+.timeline { min-height: 70px; display: flex; align-items: center; gap: 9px; padding: 12px 14px; border: 1px solid #20253a; border-radius: 18px; background: #0f121e; }
+.timeline button { width: 40px; height: 40px; border: 1px solid #2a3047; border-radius: 10px; color: #b7bfdc; background: #171b2a; cursor: pointer; }
+.timeline .play-button { color: white; background: #566afa; border-color: #7182ff; }
+.timeline input { flex: 1; accent-color: #7182ff; }
+.timeline-count { color: #737c99; font: 11px "Cascadia Code", monospace; white-space: nowrap; }
+
+.inspector { min-height: 570px; }
+.variables { margin: 0; padding: 8px 17px 18px; }
+.variable-row { padding: 12px 2px; border-bottom: 1px solid #1d2133; }
+.variable-row dt { color: #8297ff; font: 12px "Cascadia Code", monospace; }
+.variable-row dd { margin: 7px 0 0; color: #d7dcf2; font: 12px/1.5 "Cascadia Code", monospace; overflow-wrap: anywhere; }
+.console-box, .error-box { margin: 0 16px 16px; padding: 13px; border-radius: 12px; background: #090c14; border: 1px solid #1c2132; }
+.console-box > span { color: #5f6885; font-size: 9px; letter-spacing: .17em; }
+.console-box pre { margin: 8px 0 0; color: #98a4ca; font: 11px/1.6 "Cascadia Code", monospace; white-space: pre-wrap; }
+.error-box { color: #fecdd3; border-color: #5f2634; background: #241119; font-size: 12px; }
+.safety-note { max-width: 1680px; margin: 15px auto 0; display: flex; align-items: center; justify-content: center; gap: 10px; color: #6f7894; font-size: 12px; }
+.safety-note span { color: #7588f4; }.safety-note strong { color: #9fa8c5; }
+
+@media (max-width: 1100px) { .workspace { grid-template-columns: 1fr 1fr; }.inspector { grid-column: 1 / -1; min-height: auto; }.variables { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } }
+@media (max-width: 760px) { .app-shell { padding: 18px 12px 28px; }.hero { margin-top: 34px; }.workspace { grid-template-columns: 1fr; }.inspector { grid-column: auto; }.code-panel, .inspector { min-height: auto; }.timeline { flex-wrap: wrap; }.timeline input { min-width: 150px; }.variables { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }
