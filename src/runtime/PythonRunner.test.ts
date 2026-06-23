@@ -1,0 +1,64 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { TraceEvent } from '../domain/trace';
+import { PythonRunner } from './PythonRunner';
+
+class FakeWorker {
+  static instances: FakeWorker[] = [];
+  onmessage: ((event: MessageEvent) => void) | null = null;
+  onerror: ((event: ErrorEvent) => void) | null = null;
+  postMessage = vi.fn();
+  terminate = vi.fn();
+
+  constructor() {
+    FakeWorker.instances.push(this);
+  }
+
+  emit(data: unknown) {
+    this.onmessage?.({ data } as MessageEvent);
+  }
+}
+
+const event: TraceEvent = {
+  version: 1,
+  step: 1,
+  kind: 'line',
+  line: 1,
+  frameId: '<module>',
+  snapshot: { items: [2, 1] },
+  payload: {}
+};
+
+afterEach(() => {
+  FakeWorker.instances = [];
+  vi.useRealTimers();
+});
+
+describe('PythonRunner', () => {
+  it('collects events until the run completes', async () => {
+    const runner = new PythonRunner(() => new FakeWorker() as unknown as Worker, 1500);
+    const worker = FakeWorker.instances[0];
+    worker.emit({ type: 'ready' });
+
+    const pending = runner.run('items = [2, 1]');
+    const request = worker.postMessage.mock.calls[0][0];
+    worker.emit({ type: 'events', runId: request.runId, events: [event] });
+    worker.emit({ type: 'complete', runId: request.runId });
+
+    await expect(pending).resolves.toEqual([event]);
+  });
+
+  it('terminates and replaces a timed-out worker', async () => {
+    vi.useFakeTimers();
+    const runner = new PythonRunner(() => new FakeWorker() as unknown as Worker, 1500);
+    const worker = FakeWorker.instances[0];
+    worker.emit({ type: 'ready' });
+
+    const pending = runner.run('while True: pass');
+    const rejection = expect(pending).rejects.toMatchObject({ code: 'timeout' });
+    await vi.advanceTimersByTimeAsync(1501);
+
+    await rejection;
+    expect(worker.terminate).toHaveBeenCalledOnce();
+    expect(FakeWorker.instances).toHaveLength(2);
+  });
+});
