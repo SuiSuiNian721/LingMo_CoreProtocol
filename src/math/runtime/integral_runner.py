@@ -7,9 +7,6 @@ import json
 import math
 from typing import Any, Callable
 
-from scipy import integrate
-
-
 MAX_EVALUATIONS = 50_000
 EXPECTED_TOOLS = [
     "validate_integral",
@@ -182,6 +179,8 @@ def slice_frames(
     count: int,
     reference: float,
 ) -> list[dict[str, Any]]:
+    from scipy import integrate
+
     inner_axis = "x" if outer_axis == "y" else "y"
     outer_low = data[f"{outer_axis}Min"]
     outer_high = data[f"{outer_axis}Max"]
@@ -216,6 +215,8 @@ def slice_frames(
 
 
 def execute_integral(input_json: str, plan_json: str, emit: Callable[[dict[str, Any]], None]) -> None:
+    from scipy import integrate
+
     data = json.loads(input_json)
     plan = json.loads(plan_json)
     if not isinstance(data, dict) or not isinstance(plan, dict):

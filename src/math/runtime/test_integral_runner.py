@@ -1,6 +1,9 @@
+import ast
+import inspect
 import json
 import unittest
 
+from src.math.runtime import integral_runner
 from src.math.runtime.integral_runner import IntegralPolicyError, execute_integral
 
 
@@ -17,6 +20,16 @@ VALID_PLAN = {
 
 
 class IntegralRunnerTests(unittest.TestCase):
+    def test_scipy_is_not_imported_before_worker_loads_packages(self):
+        tree = ast.parse(inspect.getsource(integral_runner))
+        top_level_scipy = [
+            node for node in tree.body
+            if isinstance(node, (ast.Import, ast.ImportFrom))
+            and ((isinstance(node, ast.ImportFrom) and node.module == "scipy")
+                 or (isinstance(node, ast.Import) and any(alias.name == "scipy" for alias in node.names)))
+        ]
+        self.assertEqual(top_level_scipy, [])
+
     def run_case(self, expression, bounds=(-1, 1, 0, 1), plan=VALID_PLAN):
         emitted = []
         payload = {
