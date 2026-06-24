@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest",
     "test:run": "vitest run",
-    "test:python": "python -m unittest src/runtime/test_runner.py src/runtime/test_security.py -v"
+    "test:python": "python -m unittest src/runtime/test_runner.py src/runtime/test_security.py -v",
+    "test:python:integral": "python -m unittest src.math.runtime.test_integral_runner -v"
   },
   "dependencies": {
     "react": "^19.1.0",
