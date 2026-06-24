@@ -5,6 +5,9 @@ export type AlgorithmExample = {
   source: string;
 };
 
+export type ExampleId = AlgorithmExample['id'];
+export type EditorSelectionId = ExampleId | 'custom';
+
 export const examples: AlgorithmExample[] = [
   {
     id: 'bubble',
