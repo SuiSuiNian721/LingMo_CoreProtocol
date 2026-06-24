@@ -119,13 +119,15 @@ export class PythonRunner {
 
   private startExecutionTimer(): void {
     if (!this.pending || this.pending.timer) return;
-    const { runId } = this.pending;
+    const { runId, source } = this.pending;
+    const importsMath = /(?:^|\n)\s*(?:import|from)\s+(?:math|numpy|scipy|cvxpy)\b/.test(source);
+    const executionTimeoutMs = importsMath ? Math.max(this.timeoutMs, 5000) : this.timeoutMs;
     this.pending.timer = setTimeout(() => {
       if (!this.pending || this.pending.runId !== runId) return;
       const timedOut = this.pending;
       this.pending = null;
-      timedOut.reject(new RunnerError('timeout', `运行超过 ${this.timeoutMs}ms，已终止`));
+      timedOut.reject(new RunnerError('timeout', `运行超过 ${executionTimeoutMs}ms，已终止`));
       this.restart();
-    }, this.timeoutMs);
+    }, executionTimeoutMs);
   }
 }

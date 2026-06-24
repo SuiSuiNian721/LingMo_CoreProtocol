@@ -98,6 +98,24 @@ describe('PythonRunner', () => {
     expect(phases.mock.calls.map(([phase]) => phase)).toEqual(['loading-packages', 'executing']);
   });
 
+  it('allows approved math imports up to five seconds of execution', async () => {
+    vi.useFakeTimers();
+    const runner = new PythonRunner(() => new FakeWorker() as unknown as Worker, 1500);
+    const worker = FakeWorker.instances[0];
+    worker.emit({ type: 'ready' });
+
+    const pending = runner.run('import numpy as np\nitems = np.arange(3)');
+    const request = worker.postMessage.mock.calls[0][0];
+    worker.emit({ type: 'phase', runId: request.runId, phase: 'executing' });
+    await vi.advanceTimersByTimeAsync(1501);
+    expect(worker.terminate).not.toHaveBeenCalled();
+
+    const rejection = expect(pending).rejects.toMatchObject({ code: 'timeout' });
+    await vi.advanceTimersByTimeAsync(3500);
+    await rejection;
+    expect(worker.terminate).toHaveBeenCalledOnce();
+  });
+
   it('preserves the browser Worker error detail', async () => {
     const runner = new PythonRunner(() => new FakeWorker() as unknown as Worker, 1500);
     const worker = FakeWorker.instances[0];
