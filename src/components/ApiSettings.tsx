@@ -43,8 +43,8 @@ export function ApiSettings({ disabled = false, configured, onSave }: Props) {
             {!prepared ? <button className="run-button" type="button" disabled={!endpoint || !model || !apiKey} onClick={() => setPrepared(true)}>准备保存</button> :
               <div className="consent-box">
                 <strong>发送前确认</strong>
-                <p>会把 <b>Python 源码</b> 发送到：</p><code>{host}</code>
-                <p>用于 AI 预审与动画场景生成；该服务也会收到你填写的 API Key。</p>
+                <p>会把 <b>Python 源码或数学问题</b> 发送到：</p><code>{host}</code>
+                <p>用于 AI 预审、工具计划与动画场景生成；该服务也会收到你填写的 API Key。</p>
                 <button className="run-button" type="button" onClick={confirm}>确认发送并保存</button>
               </div>}
           </div>

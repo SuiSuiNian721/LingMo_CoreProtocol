@@ -15,7 +15,8 @@ describe('ApiSettings', () => {
     fireEvent.click(screen.getByRole('button', { name: '准备保存' }));
 
     expect(screen.getByText('api.example.com')).toBeInTheDocument();
-    expect(screen.getByText(/AI 预审与动画场景生成/)).toBeInTheDocument();
+    expect(screen.getByText(/Python 源码或数学问题/)).toBeInTheDocument();
+    expect(screen.getByText(/工具计划与动画场景生成/)).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: '确认发送并保存' }));
     expect(onSave).toHaveBeenCalledWith({

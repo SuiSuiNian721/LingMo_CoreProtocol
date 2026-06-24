@@ -20,6 +20,23 @@ function configureApi() {
 }
 
 describe('App', () => {
+  it('switches between algorithm and integral modules without mixing editors', () => {
+    render(<App />);
+    expect(screen.getByRole('tab', { name: '算法代码' })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(screen.getByRole('tab', { name: '数学积分' }));
+    expect(screen.getByLabelText('函数 f(x, y)')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Python 代码')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: '算法代码' }));
+    expect(screen.getByLabelText('Python 代码')).toBeInTheDocument();
+  });
+
+  it('shares the in-memory API configuration with the integral module', () => {
+    render(<App />);
+    configureApi();
+    fireEvent.click(screen.getByRole('tab', { name: '数学积分' }));
+    expect(screen.getByRole('button', { name: '生成积分动画' })).toBeEnabled();
+  });
+
   it('runs custom code without an API using deterministic safety', async () => {
     const runner = { run: vi.fn().mockResolvedValue(complete), dispose: vi.fn() };
     render(<App runner={runner} />);
