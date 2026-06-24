@@ -135,6 +135,86 @@ def compile_expression(source: str) -> Callable[[float, float], float]:
     return evaluate
 
 
+def riemann_frame(
+    function: Callable[[float, float], float],
+    data: dict[str, Any],
+    grid: int,
+    reference: float,
+) -> dict[str, Any]:
+    dx = (data["xMax"] - data["xMin"]) / grid
+    dy = (data["yMax"] - data["yMin"]) / grid
+    cells: list[dict[str, float]] = []
+    positive = 0.0
+    negative = 0.0
+    for x_index in range(grid):
+        for y_index in range(grid):
+            x = data["xMin"] + (x_index + 0.5) * dx
+            y = data["yMin"] + (y_index + 0.5) * dy
+            height = function(x, y)
+            contribution = height * dx * dy
+            positive += max(0.0, contribution)
+            negative += min(0.0, contribution)
+            cells.append({
+                "x": x,
+                "y": y,
+                "width": dx,
+                "depth": dy,
+                "height": height,
+                "contribution": contribution,
+            })
+    approximation = positive + negative
+    return {
+        "kind": "riemann",
+        "label": f"{grid}×{grid} 中点黎曼和",
+        "gridSize": grid,
+        "cells": cells,
+        "approximation": approximation,
+        "positive": positive,
+        "negative": negative,
+        "error": abs(approximation - reference),
+    }
+
+
+def slice_frames(
+    function: Callable[[float, float], float],
+    data: dict[str, Any],
+    outer_axis: str,
+    count: int,
+    reference: float,
+) -> list[dict[str, Any]]:
+    inner_axis = "x" if outer_axis == "y" else "y"
+    outer_low = data[f"{outer_axis}Min"]
+    outer_high = data[f"{outer_axis}Max"]
+    inner_low = data[f"{inner_axis}Min"]
+    inner_high = data[f"{inner_axis}Max"]
+    outer_width = (outer_high - outer_low) / count
+    frames: list[dict[str, Any]] = []
+    positive = 0.0
+    negative = 0.0
+    for index in range(count):
+        position = outer_low + (index + 0.5) * outer_width
+        coordinates = [inner_low + (inner_high - inner_low) * point / 32 for point in range(33)]
+        points = []
+        for coordinate in coordinates:
+            value = function(coordinate, position) if outer_axis == "y" else function(position, coordinate)
+            points.append({"u": coordinate, "value": value})
+        area = float(integrate.simpson([point["value"] for point in points], x=coordinates))
+        contribution = area * outer_width
+        positive += max(0.0, contribution)
+        negative += min(0.0, contribution)
+        approximation = positive + negative
+        frames.append({
+            "kind": "slice",
+            "label": f"第 {index + 1}/{count} 个{outer_axis}方向切片",
+            "slice": {"axis": outer_axis, "position": position, "points": points, "area": area},
+            "approximation": approximation,
+            "positive": positive,
+            "negative": negative,
+            "error": abs(approximation - reference),
+        })
+    return frames
+
+
 def execute_integral(input_json: str, plan_json: str, emit: Callable[[dict[str, Any]], None]) -> None:
     data = json.loads(input_json)
     plan = json.loads(plan_json)
@@ -169,3 +249,32 @@ def execute_integral(input_json: str, plan_json: str, emit: Callable[[dict[str, 
         epsrel=tolerance,
     )
     emit({"type": "reference", "referenceValue": float(value), "estimatedError": float(error)})
+    step = 0
+    riemann_frames = []
+    for grid in plan["steps"][2]["grids"]:
+        step += 1
+        frame = riemann_frame(checked, data, grid, float(value))
+        frame["step"] = step
+        riemann_frames.append(frame)
+        emit(frame)
+    for frame in slice_frames(
+        checked,
+        data,
+        plan["steps"][3]["outerAxis"],
+        plan["steps"][3]["sliceCount"],
+        float(value),
+    ):
+        step += 1
+        frame["step"] = step
+        emit(frame)
+    finest = riemann_frames[-1]
+    step += 1
+    emit({
+        "step": step,
+        "kind": "summary",
+        "label": "积分结果",
+        "approximation": finest["approximation"],
+        "positive": finest["positive"],
+        "negative": finest["negative"],
+        "error": finest["error"],
+    })

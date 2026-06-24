@@ -54,6 +54,29 @@ class IntegralRunnerTests(unittest.TestCase):
         with self.assertRaises(IntegralPolicyError):
             self.run_case("x", plan=invalid)
 
+    def test_riemann_frames_converge_for_x_plus_y(self):
+        events = self.run_case("x + y", (0, 1, 0, 1))
+        frames = [event for event in events if event.get("kind") == "riemann"]
+        self.assertEqual([frame["gridSize"] for frame in frames], [4, 8])
+        self.assertLessEqual(
+            abs(frames[-1]["approximation"] - 1.0),
+            abs(frames[0]["approximation"] - 1.0),
+        )
+
+    def test_signed_contributions_cancel(self):
+        events = self.run_case("x")
+        summary = [event for event in events if event.get("kind") == "summary"][0]
+        self.assertGreater(summary["positive"], 0)
+        self.assertLess(summary["negative"], 0)
+        self.assertAlmostEqual(summary["approximation"], 0.0, places=12)
+
+    def test_slice_frames_follow_requested_outer_axis(self):
+        events = self.run_case("x + y", (0, 1, 0, 1))
+        slices = [event for event in events if event.get("kind") == "slice"]
+        self.assertEqual(len(slices), 4)
+        self.assertTrue(all(frame["slice"]["axis"] == "y" for frame in slices))
+        self.assertAlmostEqual(slices[-1]["approximation"], 1.0, delta=0.03)
+
 
 if __name__ == "__main__":
     unittest.main()
