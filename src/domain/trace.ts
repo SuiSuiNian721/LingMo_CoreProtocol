@@ -26,6 +26,12 @@ export type VisualEvent =
   | { kind: 'assign'; path: string }
   | { kind: 'none' };
 
+export type OperandRef = { path: string; index: number };
+export type VisualFrame =
+  | { kind: 'compare'; path: string; indices: [number, number] }
+  | { kind: 'swap'; path: string; indices: [number, number] }
+  | { kind: 'none' };
+
 function sameValue(left: SnapshotValue | undefined, right: SnapshotValue | undefined): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
 }
@@ -53,6 +59,49 @@ export function inferVisualEvent(before: Snapshot, after: Snapshot): VisualEvent
 
     if (!sameValue(previous, current)) {
       return { kind: 'assign', path: key };
+    }
+  }
+
+  return { kind: 'none' };
+}
+
+function operandPair(event: TraceEvent, source: string): [number, number] | null {
+  const operands = event.payload.operands;
+  if (!Array.isArray(operands) || operands.length !== 2) return null;
+  const indices = operands.map((operand) => {
+    if (!operand || typeof operand !== 'object' || Array.isArray(operand)) return null;
+    const path = operand.path;
+    const index = operand.index;
+    return path === source && typeof index === 'number' && Number.isInteger(index) && index >= 0
+      ? index
+      : null;
+  });
+  return indices[0] !== null && indices[1] !== null
+    ? [indices[0], indices[1]]
+    : null;
+}
+
+export function deriveVisualFrame(events: TraceEvent[], index: number, source: string): VisualFrame {
+  const current = events[index];
+  if (!current) return { kind: 'none' };
+
+  const previous = index > 0 ? events[index - 1] : null;
+  if (previous) {
+    const visual = inferVisualEvent(previous.snapshot, current.snapshot);
+    if (visual.kind === 'swap' && visual.path === source) return visual;
+  }
+
+  for (let cursor = index; cursor >= Math.max(0, index - 8); cursor -= 1) {
+    const candidate = events[cursor];
+    if (cursor < index) {
+      const beforeCandidate = events[cursor - 1];
+      if (beforeCandidate && inferVisualEvent(beforeCandidate.snapshot, candidate.snapshot).kind !== 'none') {
+        break;
+      }
+    }
+    if (candidate.kind === 'compare') {
+      const indices = operandPair(candidate, source);
+      return indices ? { kind: 'compare', path: source, indices } : { kind: 'none' };
     }
   }
 
