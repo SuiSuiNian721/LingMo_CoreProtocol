@@ -67,12 +67,35 @@ describe('PythonRunner', () => {
     worker.emit({ type: 'ready' });
 
     const pending = runner.run('while True: pass');
+    const request = worker.postMessage.mock.calls[0][0];
+    worker.emit({ type: 'phase', runId: request.runId, phase: 'executing' });
     const rejection = expect(pending).rejects.toMatchObject({ code: 'timeout' });
     await vi.advanceTimersByTimeAsync(1501);
 
     await rejection;
     expect(worker.terminate).toHaveBeenCalledOnce();
     expect(FakeWorker.instances).toHaveLength(2);
+  });
+
+  it('does not count package loading time against execution timeout', async () => {
+    vi.useFakeTimers();
+    const phases = vi.fn();
+    const runner = new PythonRunner(() => new FakeWorker() as unknown as Worker, 1500);
+    const worker = FakeWorker.instances[0];
+    worker.emit({ type: 'ready' });
+
+    const pending = runner.run('import numpy as np', phases);
+    const request = worker.postMessage.mock.calls[0][0];
+    worker.emit({ type: 'phase', runId: request.runId, phase: 'loading-packages' });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(worker.terminate).not.toHaveBeenCalled();
+
+    worker.emit({ type: 'phase', runId: request.runId, phase: 'executing' });
+    await vi.advanceTimersByTimeAsync(1000);
+    worker.emit({ type: 'complete', runId: request.runId });
+
+    await expect(pending).resolves.toEqual([]);
+    expect(phases.mock.calls.map(([phase]) => phase)).toEqual(['loading-packages', 'executing']);
   });
 
   it('preserves the browser Worker error detail', async () => {

@@ -8,28 +8,39 @@ type PythonProxy = {
   destroy(): void;
 };
 
+type PythonCallable = PythonProxy & ((...args: unknown[]) => unknown);
 type Pyodide = {
   runPython(source: string): unknown;
-  globals: { get(name: string): PythonProxy & ((...args: unknown[]) => unknown) };
+  loadPackage(packages: string[]): Promise<void>;
+  globals: { get(name: string): PythonCallable };
 };
 type PyodideModule = { loadPyodide(options: { indexURL: string }): Promise<Pyodide> };
+
 const indexURL = 'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/';
+const PACKAGE_BY_IMPORT = {
+  numpy: 'numpy',
+  scipy: 'scipy',
+  cvxpy: 'cvxpy-base'
+} as const;
+
 let pyodide: Pyodide;
 
 function send(message: WorkerResponse): void {
   self.postMessage(message);
 }
 
-function classify(error: unknown, runId: string): WorkerFailure {
+function classify(error: unknown, runId: string, packageLoad = false): WorkerFailure {
   const name = error instanceof Error ? error.name : 'Error';
   const message = error instanceof Error ? error.message : String(error);
-  const code = name.includes('Syntax')
-    ? 'syntax'
-    : name.includes('Policy')
-      ? 'policy'
-      : name.includes('Quota')
-        ? 'quota'
-        : 'runtime';
+  const code = packageLoad
+    ? 'package-load'
+    : name.includes('Syntax')
+      ? 'syntax'
+      : name.includes('Policy')
+        ? 'policy'
+        : name.includes('Quota')
+          ? 'quota'
+          : 'runtime';
   return { type: 'failure', runId, code, message: message.slice(0, 300), line: null };
 }
 
@@ -41,7 +52,7 @@ async function initialize(): Promise<void> {
   send({ type: 'ready' });
 }
 
-self.onmessage = (message: MessageEvent<RunRequest>) => {
+self.onmessage = async (message: MessageEvent<RunRequest>) => {
   if (message.data?.type !== 'run') return;
   const { runId, source } = message.data;
   const events: unknown[] = [];
@@ -52,15 +63,35 @@ self.onmessage = (message: MessageEvent<RunRequest>) => {
       send({ type: 'events', runId, events: events.splice(0) as never[] });
     }
   };
-  const runSource = pyodide.globals.get('run_source');
 
+  const requiredImports = pyodide.globals.get('required_imports');
+  const runSource = pyodide.globals.get('run_source');
   try {
+    const importsProxy = requiredImports(source) as PythonProxy;
+    const requested = importsProxy.toJs() as string[];
+    importsProxy.destroy();
+    const packages = requested
+      .filter((name): name is keyof typeof PACKAGE_BY_IMPORT => name in PACKAGE_BY_IMPORT)
+      .map((name) => PACKAGE_BY_IMPORT[name]);
+
+    if (packages.length) {
+      send({ type: 'phase', runId, phase: 'loading-packages' });
+      try {
+        await pyodide.loadPackage([...new Set(packages)]);
+      } catch (error) {
+        send(classify(error, runId, true));
+        return;
+      }
+    }
+
+    send({ type: 'phase', runId, phase: 'executing' });
     runSource(source, callback);
     if (events.length) send({ type: 'events', runId, events: events.splice(0) as never[] });
     send({ type: 'complete', runId });
   } catch (error) {
     send(classify(error, runId));
   } finally {
+    requiredImports.destroy();
     runSource.destroy();
   }
 };

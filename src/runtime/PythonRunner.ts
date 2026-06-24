@@ -1,5 +1,5 @@
 import type { TraceEvent } from '../domain/trace';
-import { isWorkerResponse, type WorkerFailure } from './protocol';
+import { isWorkerResponse, type RunPhase, type WorkerFailure } from './protocol';
 
 export type RunnerErrorCode = WorkerFailure['code'] | 'timeout' | 'busy';
 
@@ -21,6 +21,8 @@ type PendingRun = {
   resolve: (events: TraceEvent[]) => void;
   reject: (error: RunnerError) => void;
   timer: ReturnType<typeof setTimeout> | null;
+  posted: boolean;
+  onPhase?: (phase: RunPhase) => void;
 };
 
 export class PythonRunner {
@@ -37,13 +39,13 @@ export class PythonRunner {
     this.createWorker();
   }
 
-  run(source: string): Promise<TraceEvent[]> {
+  run(source: string, onPhase?: (phase: RunPhase) => void): Promise<TraceEvent[]> {
     if (this.pending) {
       return Promise.reject(new RunnerError('busy', '已有代码正在运行'));
     }
     const runId = `run-${++this.runSequence}`;
     return new Promise<TraceEvent[]>((resolve, reject) => {
-      this.pending = { runId, source, events: [], resolve, reject, timer: null };
+      this.pending = { runId, source, events: [], resolve, reject, timer: null, posted: false, onPhase };
       if (this.ready) this.startPending();
     });
   }
@@ -81,6 +83,11 @@ export class PythonRunner {
       return;
     }
     if (!this.pending || !('runId' in value) || value.runId !== this.pending.runId) return;
+    if (value.type === 'phase') {
+      this.pending.onPhase?.(value.phase);
+      if (value.phase === 'executing') this.startExecutionTimer();
+      return;
+    }
     if (value.type === 'events') {
       this.pending.events.push(...value.events);
       return;
@@ -104,8 +111,15 @@ export class PythonRunner {
   }
 
   private startPending(): void {
-    if (!this.ready || !this.pending || this.pending.timer) return;
+    if (!this.ready || !this.pending || this.pending.posted) return;
     const { runId, source } = this.pending;
+    this.pending.posted = true;
+    this.worker.postMessage({ type: 'run', runId, source });
+  }
+
+  private startExecutionTimer(): void {
+    if (!this.pending || this.pending.timer) return;
+    const { runId } = this.pending;
     this.pending.timer = setTimeout(() => {
       if (!this.pending || this.pending.runId !== runId) return;
       const timedOut = this.pending;
@@ -113,6 +127,5 @@ export class PythonRunner {
       timedOut.reject(new RunnerError('timeout', `运行超过 ${this.timeoutMs}ms，已终止`));
       this.restart();
     }, this.timeoutMs);
-    this.worker.postMessage({ type: 'run', runId, source });
   }
 }
