@@ -8,7 +8,7 @@ import { Inspector } from './components/Inspector';
 import { Timeline } from './components/Timeline';
 import { examples, type EditorSelectionId } from './domain/examples';
 import { fallbackScene, type SceneSpec } from './domain/scene';
-import type { TraceEvent } from './domain/trace';
+import { deriveVisualFrame, type TraceEvent } from './domain/trace';
 import { initialPlayback, playbackReducer } from './playback/playback';
 import { PythonRunner, RunnerError } from './runtime/PythonRunner';
 import type { RunPhase } from './runtime/protocol';
@@ -42,6 +42,7 @@ export default function App({ runner: suppliedRunner, reviewCode = requestCodeRe
     .filter((event) => event.kind === 'stdout')
     .map((event) => String(event.payload.text ?? '')).join('');
   const busy = status === 'reviewing' || status === 'loading-packages' || status === 'running';
+  const visual = deriveVisualFrame(events, playback.index, scene.views[0].source);
 
   useEffect(() => () => ownedRunner.current?.dispose(), []);
   useEffect(() => {
@@ -136,7 +137,7 @@ export default function App({ runner: suppliedRunner, reviewCode = requestCodeRe
     <section className="workspace">
       <CodePanel source={source} activeLine={current?.line ?? null} examples={examples} selectedId={selectedId}
         running={busy} runLabel={runLabel} onSourceChange={editSource} onExampleChange={chooseExample} onRun={runCode} />
-      <div className="visual-column"><AnimationStage scene={scene} previous={previous} current={current} /><Timeline state={playback} onAction={dispatch} /></div>
+      <div className="visual-column"><AnimationStage scene={scene} previous={previous} current={current} visual={visual} /><Timeline state={playback} onAction={dispatch} /></div>
       <Inspector current={current} output={output} error={error} />
     </section>
     <footer className="safety-note"><span>◈</span><p><strong>事实来自执行器。</strong> 动画只解释真实 Trace，不让 AI 改写运行结果。</p>
