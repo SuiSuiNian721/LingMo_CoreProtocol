@@ -18,7 +18,7 @@ class SecurityRegressionTests(unittest.TestCase):
             "globals()",
             "value = ().__class__",
             "items = [0] * 100000",
-            "items = []\nitems.sort()",
+            "items = []\nitems.clear()",
             "def f(*args):\n    return args",
         ]
         for source in cases:
