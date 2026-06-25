@@ -45,4 +45,26 @@ describe('IntegralWorkspace', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('工具计划无效');
     expect(runner.run).not.toHaveBeenCalled();
   });
+
+  it('does not abort a slower reasoning model after only twenty seconds', () => {
+    vi.useFakeTimers();
+    try {
+      let request: Parameters<NonNullable<React.ComponentProps<typeof IntegralWorkspace>['planIntegral']>>[0] | undefined;
+      const planIntegral = vi.fn((nextRequest) => {
+        request = nextRequest;
+        return new Promise<IntegralToolPlan>(() => undefined);
+      });
+      const runner = { run: vi.fn(), dispose: vi.fn() };
+      render(<IntegralWorkspace apiConfiguration={api} planIntegral={planIntegral} runner={runner} />);
+
+      fireEvent.click(screen.getByRole('button', { name: '生成积分动画' }));
+      expect(request).toBeDefined();
+      vi.advanceTimersByTime(20_001);
+
+      expect(request?.signal.aborted).toBe(false);
+    } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+    }
+  });
 });

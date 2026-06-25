@@ -16,7 +16,7 @@ export default function App({ runner, reviewCode }: Props) {
     <header className="topbar">
       <div className="brand-mark">Py<span>→</span>Motion</div>
       <ModuleTabs value={moduleId} onChange={setModuleId} />
-      <div className="topbar-actions"><ApiSettings configured={apiConfiguration !== null} onSave={setApiConfiguration} /></div>
+      <div className="topbar-actions"><ApiSettings configured={apiConfiguration !== null} configuration={apiConfiguration} onSave={setApiConfiguration} /></div>
     </header>
     {moduleId === 'algorithm'
       ? <AlgorithmWorkspace apiConfiguration={apiConfiguration} runner={runner} reviewCode={reviewCode} />

@@ -34,4 +34,26 @@ describe('ApiSettings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'AI 设置' }));
     expect(screen.getByLabelText('API Key')).toHaveValue('');
   });
+
+  it('keeps a confirmed in-memory key available without displaying it again', () => {
+    const onSave = vi.fn();
+    const configuration = {
+      endpoint: 'https://api.deepseek.com',
+      model: 'deepseek-v4-pro',
+      apiKey: 'saved-secret'
+    };
+    render(<ApiSettings configured configuration={configuration} onSave={onSave} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'AI 已配置' }));
+
+    expect(screen.getByLabelText('接口地址')).toHaveValue(configuration.endpoint);
+    expect(screen.getByLabelText('模型名称')).toHaveValue(configuration.model);
+    expect(screen.getByLabelText('API Key')).toHaveValue('');
+    expect(screen.getByLabelText('API Key')).toHaveAttribute('placeholder', '已保存；留空继续使用');
+    expect(screen.getByRole('button', { name: '准备保存' })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole('button', { name: '准备保存' }));
+    fireEvent.click(screen.getByRole('button', { name: '确认发送并保存' }));
+    expect(onSave).toHaveBeenCalledWith(configuration);
+  });
 });

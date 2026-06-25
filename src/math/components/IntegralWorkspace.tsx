@@ -52,7 +52,7 @@ export function IntegralWorkspace({ apiConfiguration, planIntegral = requestInte
     setError(null); setTrace(null); setPlan(null); setPhase(null); setStatus('planning');
     dispatch({ type: 'load', length: 0 });
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 20_000);
+    const timer = window.setTimeout(() => controller.abort(), 90_000);
     try {
       const candidate = await planIntegral({ ...apiConfiguration, input: nextInput, signal: controller.signal });
       setStatus('validating-plan');
